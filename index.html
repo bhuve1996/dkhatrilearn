@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notepad — Your note lives in the URL</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --surface: #18181c;
+      --border: #2a2a30;
+      --text: #e4e4e7;
+      --muted: #71717a;
+      --accent: #a78bfa;
+      --accent-dim: #7c3aed;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Outfit', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1.5rem;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 42rem;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+
+    .hint {
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .btn {
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 500;
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn:hover {
+      background: #222228;
+      border-color: #3f3f46;
+    }
+
+    .btn.primary {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn.primary:hover {
+      background: var(--accent);
+    }
+
+    .notepad {
+      width: 100%;
+      min-height: 28rem;
+      padding: 1.25rem 1.5rem;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.9375rem;
+      line-height: 1.65;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .notepad::placeholder {
+      color: var(--muted);
+    }
+
+    .notepad:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.15);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 1.5rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      padding: 0.625rem 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.875rem;
+      opacity: 0;
+      transition: transform 0.2s, opacity 0.2s;
+      z-index: 10;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Notepad</h1>
+        <p class="hint">No save needed — your note lives in the URL. Share or bookmark to open anywhere.</p>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn" id="copyBtn">Copy link</button>
+        <button type="button" class="btn primary" id="newBtn">New note</button>
+      </div>
+    </header>
+    <textarea
+      class="notepad"
+      id="notepad"
+      placeholder="Start typing… This note is stored in the URL. Share the link to open it on any device."
+      spellcheck="true"
+    ></textarea>
+  </div>
+  <div class="toast" id="toast">Link copied to clipboard</div>
+
+  <script type="module">
+    // Inline URL-safe encode/decode (same as encodeHash.js, works in browser only)
+    function encodeHash(text) {
+      if (!text) return '';
+      const utf8Bytes = new TextEncoder().encode(text);
+      let binary = '';
+      for (let i = 0; i < utf8Bytes.length; i++) {
+        binary += String.fromCharCode(utf8Bytes[i]);
+      }
+      let base64 = btoa(binary);
+      return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeHash(hash) {
+      if (!hash) return '';
+      let base64 = hash.replace(/-/g, '+').replace(/_/g, '/');
+      while (base64.length % 4) base64 += '=';
+      try {
+        const binary = atob(base64);
+        const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+        return new TextDecoder().decode(bytes);
+      } catch {
+        return '';
+      }
+    }
+
+    const notepad = document.getElementById('notepad');
+    const copyBtn = document.getElementById('copyBtn');
+    const newBtn = document.getElementById('newBtn');
+    const toast = document.getElementById('toast');
+
+    function showToast(message = 'Link copied to clipboard') {
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2000);
+    }
+
+    function urlFromText(text) {
+      const hash = encodeHash(text);
+      return hash ? `${location.origin}${location.pathname}#${hash}` : `${location.origin}${location.pathname}`;
+    }
+
+    function updateUrl() {
+      const text = notepad.value;
+      const hash = encodeHash(text);
+      const url = hash ? `#${hash}` : '';
+      if (location.hash !== url) {
+        history.replaceState(null, '', url || location.pathname);
+      }
+    }
+
+    function loadFromUrl() {
+      const hash = location.hash.slice(1).trim();
+      notepad.value = decodeHash(hash);
+    }
+
+    let debounceTimer;
+    notepad.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(updateUrl, 300);
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      const url = urlFromText(notepad.value);
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('Link copied to clipboard');
+      } catch {
+        showToast('Could not copy');
+      }
+    });
+
+    newBtn.addEventListener('click', () => {
+      notepad.value = '';
+      updateUrl();
+      notepad.focus();
+      showToast('New note');
+    });
+
+    window.addEventListener('hashchange', loadFromUrl);
+
+    // Initial load from URL or empty
+    loadFromUrl();
+  </script>
+</body>
+</html>

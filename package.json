@@ -1,0 +1,13 @@
+{
+  "name": "dkhatrilearn",
+  "version": "1.0.0",
+  "description": "URL-safe reversible text encoding (Base64 + URI safe)",
+  "type": "module",
+  "main": "src/encodeHash.js",
+  "exports": {
+    ".": "./src/encodeHash.js"
+  },
+  "keywords": ["encode", "decode", "base64", "url-safe", "hash"],
+  "author": "",
+  "license": "MIT"
+}
